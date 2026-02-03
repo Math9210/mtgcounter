@@ -1,0 +1,491 @@
+/* RESET & BASE */
+* {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    background: #000;
+    color: white;
+    font-family: sans-serif;
+    height: 100vh;
+    overflow: hidden;
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+}
+
+/* GRID */
+.grid-2-players {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+    /* Vertical Split */
+    height: 100%;
+    width: 100%;
+}
+
+.grid-3-players,
+.grid-4-players {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    /* 2x2 Grid */
+    height: 100%;
+    width: 100%;
+}
+
+/* CARDS */
+.player-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    /* Stack TopBar -> Counters -> Life */
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+}
+
+.player-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+/* TOP BAR (Color & Paint Only) */
+.top-bar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    /* Pin color to top-left or right? User didn't specify, default was flex justify-between. Let's keep color at top left. */
+    right: auto;
+    display: flex;
+    z-index: 10;
+}
+
+.player-name-centered {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    color: white;
+    font-size: 1.5rem;
+    /* Slightly larger */
+    text-align: center;
+    width: 80%;
+    margin-bottom: 5px;
+    /* Just above counters */
+    margin-top: 10px;
+    z-index: 10;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px black;
+}
+
+.player-name-centered:focus {
+    outline: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.color-btn {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid white;
+    border-radius: 50%;
+    width: 35px;
+    height: 35px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* LIFE CENTER */
+.life-container {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    /* Restored gap */
+}
+
+.life-total {
+    font-size: 8rem;
+    /* Restored Size */
+    font-weight: 900;
+    text-shadow: 0 4px 10px rgba(0, 0, 0, 0.8);
+}
+
+.life-btn {
+    background: rgba(255, 255, 255, 0.2);
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    color: white;
+    border-radius: 50%;
+    width: 60px;
+    /* Restored Size */
+    height: 60px;
+    font-size: 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.life-btn:active {
+    background: rgba(255, 255, 255, 0.4);
+    transform: scale(0.95);
+}
+
+/* TOP COUNTERS - READABLE & BOLD */
+.top-counters-bar {
+    position: relative;
+    z-index: 50;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    /* Standard gap */
+    width: 100%;
+    margin-bottom: 0;
+    margin-top: 5px;
+    /* Minimal space between name and counters */
+    /* Clear the top name bar */
+    pointer-events: auto;
+    padding: 5px 0;
+    scrollbar-width: none;
+    height: auto;
+    /* Let it grow */
+}
+
+.top-counters-bar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Specific styling for Commander rows if needed */
+.commander-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    width: 100%;
+}
+
+/* Common Counter Group Style */
+.counter-group {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 5px 8px;
+    /* Larger padding */
+    border-radius: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+    min-width: 90px;
+    /* Larger width */
+    justify-content: space-between;
+}
+
+/* Icons */
+.skull,
+.crown {
+    font-size: 1.4rem;
+    /* Larger icons */
+    margin: 0 4px;
+}
+
+/* Numbers */
+.counter-display {
+    font-size: 1.4rem;
+    /* Larger numbers */
+    font-weight: bold;
+    min-width: 25px;
+    text-align: center;
+    line-height: 1.2;
+}
+
+/* Buttons */
+.side-btn {
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: white;
+    width: 28px;
+    /* Larger buttons */
+    height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    padding: 0;
+    transition: background 0.2s;
+}
+
+.side-btn:active {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+/* CENTER DOCK */
+#center-dock {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 200;
+    display: flex;
+    flex-direction: row;
+    /* Horizontal */
+    justify-content: space-between;
+    /* Spread out */
+    width: 60vw;
+    /* Spread across 60% of screen width */
+    height: 60px;
+    align-items: center;
+    gap: 0;
+    /* Handled by verify space-between */
+    pointer-events: none;
+    /* Let clicks pass through gaps */
+}
+
+.dock-btn {
+    background: rgba(0, 0, 0, 0.8);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    color: white;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform 0.2s, background 0.2s;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    position: relative;
+    /* For sub-menu absolute positioning */
+    flex-shrink: 0;
+}
+
+.dock-btn:active {
+    transform: scale(0.9);
+    background: rgba(255, 20, 147, 0.6);
+}
+
+/* SUB-MENUS (Mini Popovers) */
+.sub-menu {
+    position: absolute;
+    bottom: 70px;
+    /* Above the button */
+    left: 50%;
+    top: auto;
+    /* Reset top */
+    transform: translateX(-50%) translateY(10px);
+    /* Initial hidden offset */
+    background: rgba(20, 20, 20, 0.95);
+    border: 1px solid #555;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    width: max-content;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.8);
+}
+
+.sub-menu.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+}
+
+.sub-btn {
+    background: #333;
+    border: 1px solid #666;
+    color: white;
+    padding: 8px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: bold;
+}
+
+.sub-btn:hover {
+    background: #ff1493;
+    border-color: #ff1493;
+}
+
+/* Hide old menu stuff securely if any remains, strictly relying on new classes */
+
+
+/* TIMER UI - ABSOLUTE POSITIONING */
+.timer-container {
+    position: absolute;
+    bottom: 2%;
+    /* Pushed lower to maximize space */
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0, 0, 0, 0.5);
+    /* More transparent */
+    padding: 5px 15px;
+    border-radius: 30px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+    /* Ensure it doesn't block clicks on life buttons if they overlap, but timer needs clicks */
+    pointer-events: auto;
+}
+
+.timer-display {
+    font-family: monospace;
+    font-size: 2.5rem;
+    /* MAXIMIZED SIZE */
+    font-weight: bold;
+    color: #ffd700;
+    text-shadow: 2px 2px 0 #000;
+    min-width: 100px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.timer-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    color: white;
+    border-radius: 50%;
+    width: 35px;
+    height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 0;
+}
+
+/* BACKDROP */
+.menu-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 150;
+    /* Below Dock (200) but above everything else */
+    backdrop-filter: blur(3px);
+    opacity: 1;
+    transition: opacity 0.3s;
+    pointer-events: auto;
+}
+
+.menu-backdrop.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* DICE OVERLAY */
+.dice-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+}
+
+.dice-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+
+.dice-visual {
+    width: 180px;
+    height: 180px;
+    /* Square */
+    background: radial-gradient(circle at 30% 30%, #ffffff, #cccccc);
+    border-radius: 30px;
+    /* Rounded corners for D6 */
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s;
+    box-shadow:
+        inset 0 0 20px rgba(0, 0, 0, 0.2),
+        /* Inner depth */
+        5px 5px 15px rgba(0, 0, 0, 0.5);
+    /* Drop shadow */
+}
+
+/* No internal edges needed for top-down D6, it's just a flat square face */
+.dice-visual::before,
+.dice-visual::after {
+    display: none;
+}
+
+.dice-visual.rolling {
+    animation: tumble 0.6s linear infinite;
+}
+
+.dice-result {
+    font-size: 5.5rem;
+    /* Slightly smaller for 2 digits */
+    font-weight: 900;
+    color: #222;
+    text-shadow: 1px 1px 0 #fff;
+    z-index: 10;
+    position: absolute;
+    font-family: 'Arial', sans-serif;
+}
+
+/* Tumble animation - Shake and Rotate */
+@keyframes tumble {
+    0% {
+        transform: rotate(0deg) scale(0.9);
+    }
+
+    25% {
+        transform: rotate(90deg) scale(1.0);
+    }
+
+    50% {
+        transform: rotate(180deg) scale(0.9);
+    }
+
+    75% {
+        transform: rotate(270deg) scale(1.0);
+    }
+
+    100% {
+        transform: rotate(360deg) scale(0.9);
+    }
+}

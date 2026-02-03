@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MTG Life Counter PWA</title>
+
+    <!-- PWA -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#121212">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="assets/icon.svg">
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js')
+                .then(() => console.log('SW Registered'))
+                .catch((err) => console.log('SW Error:', err));
+        }
+    </script>
+</head>
+
+<body>
+
+    <div id="app">
+        <!-- GRID CONTAINER -->
+        <div id="player-grid" class="grid-2-players">
+
+            <!-- PLAYER 1 -->
+            <div class="player-card" id="p1-card">
+                <div class="player-bg" id="p1-bg" style="background-color: #264653;"></div>
+
+                <!-- Top Bar: Color & Name -->
+                <div class="top-bar">
+                    <div class="color-wrapper">
+                        <button class="color-btn" onclick="triggerColor('p1')">🎨</button>
+                        <input type="color" id="p1-color" oninput="setPlayerColor('p1', this.value)" value="#264653"
+                            style="display:none;">
+                    </div>
+                    <input type="text" class="player-name" value="Joueur 1">
+                </div>
+
+                <!-- Center: Life -->
+                <div class="life-container">
+                    <button class="life-btn" onclick="changeLife('p1', -1)">-</button>
+                    <div id="p1-life" class="life-total">40</div>
+                    <button class="life-btn" onclick="changeLife('p1', 1)">+</button>
+                </div>
+
+                <!-- Right: Poison -->
+                <div class="side-panel">
+                    <button class="side-btn" onclick="changePoison('p1', 1)">▲</button>
+                    <div class="poison-display">
+                        <span class="skull">☠️</span>
+                        <span id="p1-poison">0</span>
+                    </div>
+                    <button class="side-btn" onclick="changePoison('p1', -1)">▼</button>
+                </div>
+            </div>
+
+            <!-- PLAYER 2 (Fallback) -->
+            <div class="player-card" id="p2-card" style="transform: rotate(180deg);">
+                <div class="player-bg" id="p2-bg" style="background-color: #e76f51;"></div>
+
+                <div class="top-bar">
+                    <div class="color-wrapper">
+                        <button class="color-btn" onclick="triggerColor('p2')">🎨</button>
+                        <input type="color" id="p2-color" oninput="setPlayerColor('p2', this.value)" value="#e76f51"
+                            style="display:none;">
+                    </div>
+                    <input type="text" class="player-name" value="Joueur 2">
+                </div>
+
+                <div class="life-container">
+                    <button class="life-btn" onclick="changeLife('p2', -1)">-</button>
+                    <div id="p2-life" class="life-total">40</div>
+                    <button class="life-btn" onclick="changeLife('p2', 1)">+</button>
+                </div>
+
+                <div class="side-panel">
+                    <button class="side-btn" onclick="changePoison('p2', 1)">▲</button>
+                    <div class="poison-display">
+                        <span class="skull">☠️</span>
+                        <span id="p2-poison">0</span>
+                    </div>
+                    <button class="side-btn" onclick="changePoison('p2', -1)">▼</button>
+                </div>
+            </div>
+        </div> <!-- Closing player-grid -->
+
+    </div> <!-- Closing app -->
+
+    <!-- CENTER DOCK (Replaces Options Menu) -->
+    <div id="center-dock">
+        <!-- DICE -->
+        <div class="dock-btn" onclick="rollDice()">🎲</div>
+
+        <!-- PLAYERS -->
+        <div class="dock-btn" onclick="toggleSubMenu('players-sub')">👥
+            <div id="players-sub" class="sub-menu">
+                <button class="sub-btn" onclick="setupGame(2); event.stopPropagation();">2</button>
+                <button class="sub-btn" onclick="setupGame(3); event.stopPropagation();">3</button>
+                <button class="sub-btn" onclick="setupGame(4); event.stopPropagation();">4</button>
+            </div>
+        </div>
+
+        <!-- LIFE -->
+        <div class="dock-btn" onclick="toggleSubMenu('life-sub')">❤️
+            <div id="life-sub" class="sub-menu">
+                <button class="sub-btn" onclick="resetGame(20); event.stopPropagation();">20</button>
+                <button class="sub-btn" onclick="resetGame(40); event.stopPropagation();">40</button>
+            </div>
+        </div>
+
+        <!-- RESET -->
+        <div class="dock-btn" onclick="fullReset()">🔄</div>
+    </div>
+
+    <!-- BACKDROP (Click to close sub-menus) -->
+    <div id="menu-backdrop" class="menu-backdrop hidden" onclick="closeAllSubMenus()"></div>
+
+    <!-- INLINE SCRIPT AS REQUESTED -->
+    <script>
+        // 1. DEFINE FUNCTIONS FIRST (Safe Loading)
+        window.changeLife = function (pid, amount) {
+            state.players[pid].life += amount;
+            document.getElementById(pid + '-life').innerText = state.players[pid].life;
+        };
+
+        window.changePoison = function (pid, amount) {
+            state.players[pid].poison += amount;
+            if (state.players[pid].poison < 0) state.players[pid].poison = 0;
+            document.getElementById(pid + '-poison').innerText = state.players[pid].poison;
+        };
+
+        window.changeCommander = function (pid, oppId, amount) {
+            state.players[pid].commander[oppId] += amount;
+            if (state.players[pid].commander[oppId] < 0) state.players[pid].commander[oppId] = 0;
+
+            const el = document.getElementById(pid + '-commander-' + oppId);
+            if (el) el.innerText = state.players[pid].commander[oppId];
+        };
+
+        window.toggleSubMenu = function (id) {
+            // Close others first
+            const all = document.querySelectorAll('.sub-menu');
+            all.forEach(el => {
+                if (el.id !== id) el.classList.remove('active');
+            });
+
+            const el = document.getElementById(id);
+            const backdrop = document.getElementById('menu-backdrop');
+
+            if (el) {
+                const isActive = el.classList.contains('active');
+                if (isActive) {
+                    el.classList.remove('active');
+                    backdrop.classList.add('hidden');
+                } else {
+                    el.classList.add('active');
+                    backdrop.classList.remove('hidden');
+                }
+            }
+        };
+
+        window.closeAllSubMenus = function () {
+            const all = document.querySelectorAll('.sub-menu');
+            all.forEach(el => el.classList.remove('active'));
+            document.getElementById('menu-backdrop').classList.add('hidden');
+        };
+
+        // --- TIMER FUNCTIONS ---
+        window.toggleTimer = function (pid) {
+            const player = state.players[pid];
+            if (player.timerRunning) {
+                // Pause
+                clearInterval(player.timerInterval);
+                player.timerRunning = false;
+                document.getElementById(pid + '-timer-display').style.color = '#ffd700'; // Yellow (Paused)
+            } else {
+                // Start
+                player.timerRunning = true;
+                document.getElementById(pid + '-timer-display').style.color = '#00ff00'; // Green (Running)
+                player.timerInterval = setInterval(() => {
+                    player.timerSeconds++;
+                    updateTimerDisplay(pid);
+                }, 1000);
+            }
+        };
+
+        window.resetTimer = function (pid) {
+            const player = state.players[pid];
+            clearInterval(player.timerInterval); // Stop
+            player.timerRunning = false;
+            player.timerSeconds = 0;
+            document.getElementById(pid + '-timer-display').style.color = '#ffd700';
+            updateTimerDisplay(pid);
+        };
+
+        function updateTimerDisplay(pid) {
+            const secs = state.players[pid].timerSeconds;
+            const minutes = Math.floor(secs / 60);
+            const seconds = secs % 60;
+            const display =
+                (minutes < 10 ? '0' : '') + minutes + ':' +
+                (seconds < 10 ? '0' : '') + seconds;
+
+            const el = document.getElementById(pid + '-timer-display');
+            if (el) el.innerText = display;
+        }
+        // -----------------------
+
+        window.triggerColor = function (pid) {
+            document.getElementById(pid + '-color').click();
+        };
+
+        window.setPlayerColor = function (pid, color) {
+            document.getElementById(pid + '-bg').style.backgroundColor = color;
+            // Save to state
+            if (state.players[pid]) {
+                state.players[pid].color = color;
+            }
+        };
+
+        window.toggleMenu = function () {
+            const menu = document.getElementById('options-menu');
+            const backdrop = document.getElementById('menu-backdrop');
+
+            if (menu && backdrop) {
+                const isHidden = menu.classList.contains('hidden');
+                if (isHidden) {
+                    menu.classList.remove('hidden');
+                    backdrop.classList.remove('hidden');
+                } else {
+                    menu.classList.add('hidden');
+                    backdrop.classList.add('hidden');
+                }
+            }
+        };
+
+
+        window.rollDice = function () {
+            // Close menu first
+            closeAllSubMenus();
+
+            Object.keys(state.players).forEach(pid => {
+                const overlay = document.getElementById(pid + '-dice');
+                const visual = document.getElementById(pid + '-dice-visual');
+                const result = document.getElementById(pid + '-dice-result');
+
+                if (!overlay || !visual || !result) return;
+
+                // Show overlay
+                overlay.classList.add('active');
+                visual.classList.add('rolling'); // Start animation
+
+                // Animation Loop (2 seconds)
+                let startTime = Date.now();
+                let interval = setInterval(() => {
+                    // Roll 1-20
+                    const randomVal = Math.floor(Math.random() * 20) + 1;
+                    result.innerText = randomVal;
+
+                    if (Date.now() - startTime > 2000) {
+                        clearInterval(interval);
+                        // Final Value 1-20
+                        const finalVal = Math.floor(Math.random() * 20) + 1;
+                        result.innerText = finalVal;
+                        visual.classList.remove('rolling'); // Stop animation
+
+                        // Hide after 3 seconds
+                        setTimeout(() => {
+                            overlay.classList.remove('active');
+                        }, 3000);
+                    }
+                }, 100);
+            });
+        };
+
+        window.resetGame = function (hp) {
+            Object.keys(state.players).forEach(pid => {
+                state.players[pid].life = hp;
+                state.players[pid].poison = 0;
+                resetTimer(pid); // Reset Timer too
+
+                const poisonEl = document.getElementById(pid + '-poison');
+                if (poisonEl) poisonEl.innerText = 0;
+
+                if (state.players[pid].commander) {
+                    Object.keys(state.players[pid].commander).forEach(oppId => {
+                        state.players[pid].commander[oppId] = 0;
+                        const cmdEl = document.getElementById(pid + '-commander-' + oppId);
+                        if (cmdEl) cmdEl.innerText = 0;
+                    });
+                }
+
+                const lifeEl = document.getElementById(pid + '-life');
+                if (lifeEl) lifeEl.innerText = hp;
+            });
+            closeAllSubMenus();
+        };
+
+        window.fullReset = function () {
+            if (confirm("Recommencer la partie ?")) {
+                setupGame(state.playerCount); // Re-inits grid, defaults to 40 life in setup but keeps colors
+            }
+        };
+
+        // Global State
+        let state = {
+            players: {},
+            playerCount: 2
+        };
+
+        // 2. SETUP FUNCTION (Exposed Globally)
+        window.setupGame = function (count) {
+            try {
+                // 1. Capture existing colors BEFORE wiping state
+                const savedColors = {};
+                if (state.players) {
+                    Object.keys(state.players).forEach(pid => {
+                        // Stop timers
+                        if (state.players[pid].timerInterval) clearInterval(state.players[pid].timerInterval);
+                        // Save color
+                        if (state.players[pid].color) savedColors[pid] = state.players[pid].color;
+                    });
+                }
+
+                state.playerCount = count;
+                state.players = {};
+
+                const grid = document.getElementById('player-grid');
+                // Force grid class update
+                grid.className = count === 2 ? 'grid-2-players' : 'grid-4-players';
+                grid.innerHTML = '';
+
+                // Updated Default Colors: Pale Blue, Pink, Mauve, Pale Green
+                const defaultColors = ['#89CFF0', '#FFB6C1', '#D8BFD8', '#98FB98'];
+
+                for (let i = 1; i <= count; i++) {
+                    const pid = 'p' + i;
+                    // Use saved color if exists, else default
+                    const useColor = savedColors[pid] || defaultColors[i - 1];
+
+                    state.players[pid] = {
+                        life: 40,
+                        poison: 0,
+                        commander: {},
+                        color: useColor, // Initialize with color
+                        timerSeconds: 0,
+                        timerRunning: false,
+                        timerInterval: null
+                    };
+
+                    // Initialize counters for OTHER players only
+                    for (let j = 1; j <= count; j++) {
+                        if (i === j) continue;
+                        state.players[pid].commander['p' + j] = 0;
+                    }
+
+                    let rotation = '0deg';
+                    if (count === 2 && i === 1) rotation = '180deg';
+                    if (count > 2 && i <= 2) rotation = '180deg';
+
+                    let commanderHtml = '';
+                    Object.keys(state.players[pid].commander).forEach(oppId => {
+                        const oppNum = oppId.replace('p', '');
+                        // Use default colors for opponent identity to maintain consistency even if player changes their BG
+                        const oppColor = defaultColors[parseInt(oppNum) - 1];
+                        const oppColorStyle = `border-bottom: 3px solid ${oppColor};`;
+
+                        commanderHtml += `
+                            <div class="counter-group" style="${oppColorStyle}" title="Cmd J${oppNum}">
+                                <button class="side-btn" onclick="changeCommander('${pid}', '${oppId}', -1)">▼</button>
+                                 <div class="counter-display">
+                                    <span class="crown" style="color:${oppColor};">👑${oppNum}</span>
+                                    <span id="${pid}-commander-${oppId}">0</span>
+                                 </div>
+                                <button class="side-btn" onclick="changeCommander('${pid}', '${oppId}', 1)">▲</button>
+                            </div>
+                        `;
+                    });
+
+                    const html = `
+                    <div class="player-card" id="${pid}-card" style="transform: rotate(${rotation});">
+                        <div class="player-bg" id="${pid}-bg" style="background-color: ${useColor};"></div>
+                        
+
+                        <!-- DICE OVERLAY -->
+                        <div id="${pid}-dice" class="dice-overlay">
+                            <div class="dice-visual" id="${pid}-dice-visual">
+                                <span class="dice-result" id="${pid}-dice-result">20</span>
+                            </div>
+                        </div>
+
+                        <!-- Top Left Color Picker -->
+                        <div class="top-bar">
+                            <div class="color-wrapper">
+                                <button class="color-btn" onclick="triggerColor('${pid}')">🎨</button>
+                                <input type="color" id="${pid}-color" oninput="setPlayerColor('${pid}', this.value)" value="${useColor}" style="display:none;">
+                            </div>
+                        </div>
+
+                        <!-- Centered Name Just Above Counters -->
+                        <input type="text" class="player-name-centered" value="Joueur ${i}">
+
+                        <div class="top-counters-bar">
+                            <!-- POISON -->
+                            <div class="counter-group">
+                                <button class="side-btn" onclick="changePoison('${pid}', -1)">▼</button>
+                                 <div class="counter-display">
+                                    <span class="skull">☠️</span>
+                                    <span id="${pid}-poison">0</span>
+                                 </div>
+                                <button class="side-btn" onclick="changePoison('${pid}', 1)">▲</button>
+                            </div>
+                            <!-- COMMANDER -->
+                            ${commanderHtml}
+                        </div>
+
+                        <div class="life-container">
+                            <button class="life-btn" onclick="changeLife('${pid}', -1)">-</button>
+                            <div id="${pid}-life" class="life-total">40</div>
+                            <button class="life-btn" onclick="changeLife('${pid}', 1)">+</button>
+                        </div>
+                        
+                        <!-- TIMER (Below Life) -->
+                        <div class="timer-container" title="Cliquez sur le temps pour démarrer/pauser">
+                            <span id="${pid}-timer-display" class="timer-display" onclick="toggleTimer('${pid}')">00:00</span>
+                            <button class="timer-btn" onclick="resetTimer('${pid}')">↺</button>
+                        </div>
+
+                    </div>`;
+
+                    grid.innerHTML += html;
+                }
+
+                // Hide menu after selection via backdrop interaction or explicitly
+                closeAllSubMenus();
+
+            } catch (e) {
+                console.error("Setup Error", e);
+                alert("Erreur initialisation: " + e.message);
+            }
+        };
+
+        // 3. INIT
+        window.onload = function () {
+            setupGame(4); // Start with 4 players immediately
+        };
+    </script>
+
+</body>
+
+</html>

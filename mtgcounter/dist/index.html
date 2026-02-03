@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MTG Life Counter PWA</title>
+
+    <!-- PWA META TAGS -->
+    <meta name="theme-color" content="#121212">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="assets/icon.svg">
+
+    <!-- CSS INLINED -->
+    <style>
+        /* RESET & BASE */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            background: #000;
+            color: white;
+            font-family: sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* GRID */
+        .grid-2-players {
+            display: grid;
+            grid-template-columns: 1fr;
+            grid-template-rows: 1fr 1fr;
+            height: 100%;
+            width: 100%;
+        }
+
+        .grid-3-players,
+        .grid-4-players {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            height: 100%;
+            width: 100%;
+        }
+
+        /* CARDS */
+        .player-card {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            transition: all 0.3s;
+        }
+
+        .player-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            transition: background-color 0.3s;
+        }
+
+        /* VALGAVOTH DEATH OVERLAY */
+        .valgavoth-death::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            /* URL FOR VALGAVOTH IMAGE - CHANGE HERE IF NEEDED */
+            background-image: url('https://cards.scryfall.io/art_crop/front/0/c/0cd0e89b-8c65-4f4e-b5c9-952a23330e71.jpg?1726081290');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.6;
+            z-index: 5;
+            pointer-events: none;
+            mix-blend-mode: luminosity;
+            /* Spooky effect */
+        }
+
+        /* TOP BAR */
+        .top-bar {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            display: flex;
+            z-index: 10;
+        }
+
+        .player-name-centered {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1.5rem;
+            text-align: center;
+            width: 80%;
+            margin-bottom: 5px;
+            margin-top: 10px;
+            z-index: 10;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .player-name-centered:focus {
+            outline: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .color-btn {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid white;
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* LIFE CENTER */
+        .life-container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .life-total {
+            font-size: 8rem;
+            font-weight: 900;
+            text-shadow: 0 4px 10px rgba(0, 0, 0, 0.8);
+            transition: color 0.3s;
+        }
+
+        .life-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            color: white;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            font-size: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .life-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(0.95);
+        }
+
+        /* COUNTERS */
+        .top-counters-bar {
+            position: relative;
+            z-index: 50;
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 5px;
+            padding: 5px 0;
+            scrollbar-width: none;
+            height: auto;
+            pointer-events: auto;
+        }
+
+        .top-counters-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .counter-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 8px;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+            min-width: 90px;
+            justify-content: space-between;
+        }
+
+        .skull,
+        .crown {
+            font-size: 1.4rem;
+            margin: 0 4px;
+        }
+
+        .counter-display {
+            font-size: 1.4rem;
+            font-weight: bold;
+            min-width: 25px;
+            text-align: center;
+        }
+
+        .side-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            padding: 0;
+        }
+
+        .side-btn:active {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        /* CENTER DOCK */
+        #center-dock {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            display: flex;
+            flex-direction: row;
+            justify-content: space-between;
+            width: 60vw;
+            height: 60px;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .dock-btn {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .dock-btn:active {
+            transform: scale(0.9);
+            background: rgba(255, 20, 147, 0.6);
+        }
+
+        /* SUB-MENUS */
+        .sub-menu {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%) translateY(10px);
+            background: rgba(20, 20, 20, 0.95);
+            border: 1px solid #555;
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            gap: 10px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s, transform 0.2s;
+            width: max-content;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.8);
+        }
+
+        .sub-menu.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .sub-btn {
+            background: #333;
+            border: 1px solid #666;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        .sub-btn:hover {
+            background: #ff1493;
+            border-color: #ff1493;
+        }
+
+        .menu-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 150;
+            backdrop-filter: blur(3px);
+            opacity: 1;
+            transition: opacity 0.3s;
+            pointer-events: auto;
+        }
+
+        .menu-backdrop.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* TIMER */
+        .timer-container {
+            position: absolute;
+            bottom: 2%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 15px;
+            border-radius: 30px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+        }
+
+        .timer-display {
+            font-family: monospace;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 2px 2px 0 #000;
+            min-width: 100px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .timer-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            color: white;
+            border-radius: 50%;
+            width: 35px;
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        /* DICE OVERLAYS */
+        .dice-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .dice-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .dice-visual {
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle at 30% 30%, #ffffff, #cccccc);
+            border-radius: 30px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.1s;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2), 5px 5px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .dice-visual.rolling {
+            animation: tumble 0.6s linear infinite;
+        }
+
+        .dice-result {
+            font-size: 5.5rem;
+            font-weight: 900;
+            color: #222;
+            text-shadow: 1px 1px 0 #fff;
+            z-index: 10;
+            position: absolute;
+            font-family: 'Arial', sans-serif;
+        }
+
+        @keyframes tumble {
+            0% {
+                transform: rotate(0deg) scale(0.9);
+            }
+
+            25% {
+                transform: rotate(90deg) scale(1.0);
+            }
+
+            50% {
+                transform: rotate(180deg) scale(0.9);
+            }
+
+            75% {
+                transform: rotate(270deg) scale(1.0);
+            }
+
+            100% {
+                transform: rotate(360deg) scale(0.9);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="app">
+        <!-- GRID CONTAINER -->
+        <div id="player-grid" class="grid-2-players">
+            <!-- Players will be injected here by JS -->
+        </div>
+    </div>
+
+    <!-- CENTER DOCK -->
+    <div id="center-dock">
+        <!-- DICE -->
+        <div class="dock-btn" onclick="rollDice()">🎲</div>
+
+        <!-- PLAYERS -->
+        <div class="dock-btn" onclick="toggleSubMenu('players-sub')">👥
+            <div id="players-sub" class="sub-menu">
+                <button class="sub-btn" onclick="setupGame(2); event.stopPropagation();">2</button>
+                <button class="sub-btn" onclick="setupGame(3); event.stopPropagation();">3</button>
+                <button class="sub-btn" onclick="setupGame(4); event.stopPropagation();">4</button>
+            </div>
+        </div>
+
+        <!-- LIFE -->
+        <div class="dock-btn" onclick="toggleSubMenu('life-sub')">❤️
+            <div id="life-sub" class="sub-menu">
+                <button class="sub-btn" onclick="resetGame(20); event.stopPropagation();">20</button>
+                <button class="sub-btn" onclick="resetGame(40); event.stopPropagation();">40</button>
+            </div>
+        </div>
+
+        <!-- RESET -->
+        <div class="dock-btn" onclick="fullReset()">🔄</div>
+    </div>
+
+    <!-- BACKDROP -->
+    <div id="menu-backdrop" class="menu-backdrop hidden" onclick="closeAllSubMenus()"></div>
+
+    <!-- JS INLINED -->
+    <script>
+        // --- 1. GLOBAL STATE & UTILS ---
+        let state = {
+            players: {},
+            playerCount: 2
+        };
+
+        // Service Worker Reg
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(e => console.log('SW Fail', e));
+        }
+
+        // --- 2. GAME FUNCTIONS ---
+
+        // CHANGE LIFE (With Valgavoth Check)
+        window.changeLife = function (pid, amount) {
+            state.players[pid].life += amount;
+            document.getElementById(pid + '-life').innerText = state.players[pid].life;
+
+            // VALGAVOTH CHECK: If Life <= 0, add spooky overlay
+            const card = document.getElementById(pid + '-card');
+            if (state.players[pid].life <= 0) {
+                if (card) {
+                    card.classList.add('valgavoth-death'); // Adds image overlay
+                    card.style.opacity = '1'; // Keep full opacity to show image clearly
+                }
+            } else {
+                if (card) {
+                    card.classList.remove('valgavoth-death');
+                    card.style.opacity = '1';
+                }
+            }
+        };
+
+        window.changePoison = function (pid, amount) {
+            state.players[pid].poison += amount;
+            if (state.players[pid].poison < 0) state.players[pid].poison = 0;
+            document.getElementById(pid + '-poison').innerText = state.players[pid].poison;
+        };
+
+        window.changeCommander = function (pid, oppId, amount) {
+            state.players[pid].commander[oppId] += amount;
+            if (state.players[pid].commander[oppId] < 0) state.players[pid].commander[oppId] = 0;
+            const el = document.getElementById(pid + '-commander-' + oppId);
+            if (el) el.innerText = state.players[pid].commander[oppId];
+        };
+
+        // --- 3. MENUS & DOCK ---
+        window.toggleSubMenu = function (id) {
+            const all = document.querySelectorAll('.sub-menu');
+            all.forEach(el => { if (el.id !== id) el.classList.remove('active'); });
+
+            const el = document.getElementById(id);
+            const backdrop = document.getElementById('menu-backdrop');
+            if (el) {
+                if (el.classList.contains('active')) {
+                    el.classList.remove('active');
+                    backdrop.classList.add('hidden');
+                } else {
+                    el.classList.add('active');
+                    backdrop.classList.remove('hidden');
+                }
+            }
+        };
+
+        window.closeAllSubMenus = function () {
+            document.querySelectorAll('.sub-menu').forEach(el => el.classList.remove('active'));
+            document.getElementById('menu-backdrop').classList.add('hidden');
+        };
+
+        // --- 4. TIMER ---
+        window.toggleTimer = function (pid) {
+            const player = state.players[pid];
+            if (player.timerRunning) {
+                clearInterval(player.timerInterval);
+                player.timerRunning = false;
+                document.getElementById(pid + '-timer-display').style.color = '#ffd700'; // Paused
+            } else {
+                player.timerRunning = true;
+                document.getElementById(pid + '-timer-display').style.color = '#00ff00'; // Running
+                player.timerInterval = setInterval(() => {
+                    player.timerSeconds++;
+                    updateTimerDisplay(pid);
+                }, 1000);
+            }
+        };
+
+        window.resetTimer = function (pid) {
+            const player = state.players[pid];
+            clearInterval(player.timerInterval);
+            player.timerRunning = false;
+            player.timerSeconds = 0;
+            document.getElementById(pid + '-timer-display').style.color = '#ffd700';
+            updateTimerDisplay(pid);
+        };
+
+        function updateTimerDisplay(pid) {
+            const secs = state.players[pid].timerSeconds;
+            const m = Math.floor(secs / 60);
+            const s = secs % 60;
+            const display = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+            const el = document.getElementById(pid + '-timer-display');
+            if (el) el.innerText = display;
+        }
+
+        // --- 5. COLORS ---
+        window.triggerColor = function (pid) { document.getElementById(pid + '-color').click(); };
+        window.setPlayerColor = function (pid, color) {
+            document.getElementById(pid + '-bg').style.backgroundColor = color;
+            if (state.players[pid]) state.players[pid].color = color;
+        };
+
+        // --- 6. ACTIONS ---
+        window.rollDice = function () {
+            closeAllSubMenus();
+            Object.keys(state.players).forEach(pid => {
+                const overlay = document.getElementById(pid + '-dice');
+                const visual = document.getElementById(pid + '-dice-visual');
+                const result = document.getElementById(pid + '-dice-result');
+                if (!overlay || !visual || !result) return;
+
+                overlay.classList.add('active');
+                visual.classList.add('rolling');
+
+                let startTime = Date.now();
+                let interval = setInterval(() => {
+                    result.innerText = Math.floor(Math.random() * 20) + 1;
+                    if (Date.now() - startTime > 2000) {
+                        clearInterval(interval);
+                        result.innerText = Math.floor(Math.random() * 20) + 1;
+                        visual.classList.remove('rolling');
+                        setTimeout(() => { overlay.classList.remove('active'); }, 3000);
+                    }
+                }, 100);
+            });
+        };
+
+        window.resetGame = function (hp) {
+            Object.keys(state.players).forEach(pid => {
+                state.players[pid].life = hp;
+                state.players[pid].poison = 0;
+                resetTimer(pid);
+
+                const poisonEl = document.getElementById(pid + '-poison');
+                if (poisonEl) poisonEl.innerText = 0;
+
+                if (state.players[pid].commander) {
+                    Object.keys(state.players[pid].commander).forEach(oppId => {
+                        state.players[pid].commander[oppId] = 0;
+                        const cmd = document.getElementById(pid + '-commander-' + oppId);
+                        if (cmd) cmd.innerText = 0;
+                    });
+                }
+
+                const lifeEl = document.getElementById(pid + '-life');
+                if (lifeEl) lifeEl.innerText = hp;
+
+                // Clear Death Status
+                const card = document.getElementById(pid + '-card');
+                if (card) {
+                    card.classList.remove('valgavoth-death');
+                    card.style.opacity = '1';
+                }
+            });
+            closeAllSubMenus();
+        };
+
+        window.fullReset = function () {
+            if (confirm("Recommencer la partie ?")) {
+                setupGame(state.playerCount);
+            }
+        };
+
+        // --- 7. SETUP (HTML GENERATOR) ---
+        window.setupGame = function (count) {
+            try {
+                // Save colors
+                const savedColors = {};
+                if (state.players) {
+                    Object.keys(state.players).forEach(pid => {
+                        if (state.players[pid].timerInterval) clearInterval(state.players[pid].timerInterval);
+                        if (state.players[pid].color) savedColors[pid] = state.players[pid].color;
+                    });
+                }
+
+                state.playerCount = count;
+                state.players = {};
+
+                const grid = document.getElementById('player-grid');
+                grid.className = count === 2 ? 'grid-2-players' : 'grid-4-players';
+                grid.innerHTML = '';
+
+                // DEFAULT COLORS: Pale Blue, Pink, Mauve, Pale Green
+                const defaultColors = ['#89CFF0', '#FFB6C1', '#D8BFD8', '#98FB98'];
+
+                for (let i = 1; i <= count; i++) {
+                    const pid = 'p' + i;
+                    const useColor = savedColors[pid] || defaultColors[i - 1];
+
+                    state.players[pid] = {
+                        life: 40, poison: 0, commander: {}, color: useColor,
+                        timerSeconds: 0, timerRunning: false, timerInterval: null
+                    };
+
+                    // Init Commanders
+                    for (let j = 1; j <= count; j++) {
+                        if (i === j) continue;
+                        state.players[pid].commander['p' + j] = 0;
+                    }
+
+                    // Rotation
+                    let rotation = '0deg';
+                    if (count === 2 && i === 1) rotation = '180deg';
+                    if (count > 2 && i <= 2) rotation = '180deg';
+
+                    // Commander HTML
+                    let commanderHtml = '';
+                    Object.keys(state.players[pid].commander).forEach(oppId => {
+                        const oppNum = oppId.replace('p', '');
+                        const oppColor = defaultColors[parseInt(oppNum) - 1];
+                        const style = `border-bottom: 3px solid ${oppColor};`;
+                        commanderHtml += `
+                            <div class="counter-group" style="${style}" title="Cmd J${oppNum}">
+                                <button class="side-btn" onclick="changeCommander('${pid}', '${oppId}', -1)">▼</button>
+                                <div class="counter-display"><span class="crown" style="color:${oppColor};">👑${oppNum}</span><span id="${pid}-commander-${oppId}">0</span></div>
+                                <button class="side-btn" onclick="changeCommander('${pid}', '${oppId}', 1)">▲</button>
+                            </div>`;
+                    });
+
+                    // Player Card HTML
+                    const html = `
+                    <div class="player-card" id="${pid}-card" style="transform: rotate(${rotation});">
+                        <div class="player-bg" id="${pid}-bg" style="background-color: ${useColor};"></div>
+                        
+                        <!-- DICE -->
+                        <div id="${pid}-dice" class="dice-overlay">
+                            <div class="dice-visual" id="${pid}-dice-visual"><span class="dice-result" id="${pid}-dice-result">20</span></div>
+                        </div>
+
+                        <!-- TOP BAR -->
+                        <div class="top-bar">
+                            <div class="color-wrapper">
+                                <button class="color-btn" onclick="triggerColor('${pid}')">🎨</button>
+                                <input type="color" id="${pid}-color" oninput="setPlayerColor('${pid}', this.value)" value="${useColor}" style="display:none;">
+                            </div>
+                        </div>
+
+                        <!-- NAME -->
+                        <input type="text" class="player-name-centered" value="Joueur ${i}">
+
+                        <!-- COUNTERS -->
+                        <div class="top-counters-bar">
+                            <div class="counter-group">
+                                <button class="side-btn" onclick="changePoison('${pid}', -1)">▼</button>
+                                <div class="counter-display"><span class="skull">☠️</span><span id="${pid}-poison">0</span></div>
+                                <button class="side-btn" onclick="changePoison('${pid}', 1)">▲</button>
+                            </div>
+                            ${commanderHtml}
+                        </div>
+
+                        <!-- LIFE -->
+                        <div class="life-container">
+                            <button class="life-btn" onclick="changeLife('${pid}', -1)">-</button>
+                            <div id="${pid}-life" class="life-total">40</div>
+                            <button class="life-btn" onclick="changeLife('${pid}', 1)">+</button>
+                        </div>
+                        
+                        <!-- TIMER -->
+                        <div class="timer-container" title="Timer">
+                            <span id="${pid}-timer-display" class="timer-display" onclick="toggleTimer('${pid}')">00:00</span>
+                            <button class="timer-btn" onclick="resetTimer('${pid}')">↺</button>
+                        </div>
+                    </div>`;
+
+                    grid.innerHTML += html;
+                }
+                closeAllSubMenus();
+            } catch (e) { console.error("Setup Error", e); }
+        };
+
+        // --- 8. INIT ---
+        window.onload = function () {
+            setupGame(4);
+        };
+    </script>
+</body>
+
+</html>
